@@ -59,9 +59,8 @@ These commands are registered through the project's command-line interface using
 FraGit/
 ├── libwyag.py      # Main Git implementation
 ├── wyag            # Command-line entry point
-├── info             # Project information
-├── test/            # Tests
-├── LICENSE
+├── info            # Study notes: excerpts from the wyag guide
+├── LICENSE         # GNU GPL v3
 ├── README.md
 └── .gitignore
 ```
@@ -241,9 +240,23 @@ The goal is to understand what happens underneath familiar Git commands and conc
 
 The implementation therefore favors readability and understanding of Git's internals over feature completeness or production-level compatibility.
 
-## Platform
+## Platform and tested status
 
 The code contains handling for Unix-specific modules such as `pwd` and `grp`, while also providing a fallback for platforms where those modules are unavailable.
+
+The core flow was checked by hand on Windows 11 with Python 3.12, in a fresh directory:
+`init` → `add` → `status` → `commit` → `status` → `log`, `ls-files`, `ls-tree HEAD`, `cat-file commit HEAD`, `diff <path>`, `tag`,
+`show-ref`, `rev-parse HEAD` and `check-ignore` all finish without errors. `diff` requires a path argument (`wyag diff <path>`).
+
+Three bugs found by that run were fixed in `libwyag.py`:
+
+- `index_write` crashed on Windows (`OverflowError`) because the index stores device, inode, uid, gid and size in 4 bytes and
+  Windows `os.stat` returns larger values. They are now truncated to 32 bits, as Git does.
+- `commit` on a detached HEAD wrote an empty line to `HEAD` instead of the new commit hash.
+- `status` crashed before the first commit because `HEAD` does not resolve yet; it now treats `HEAD` as an empty tree.
+
+Linux and macOS were not run here. The commands not listed above (`rm`, `checkout`, `hash-object`) and the packed-ref, merge and
+symbolic-link cases were not exercised. There are no automated tests in the repository.
 
 ## Limitations
 
@@ -270,7 +283,11 @@ The original `wyag` project and guide are distributed under their respective lic
 
 ## License
 
-See [`LICENSE`](LICENSE) for the project's license.
+GNU General Public License v3.0; see [`LICENSE`](LICENSE).
+
+## Repository notes
+
+`__pycache__/libwyag.cpython-312.pyc` is tracked by Git even though `.gitignore` lists `__pycache__/`; `git rm --cached __pycache__/libwyag.cpython-312.pyc` would untrack it.
 
 ## Author
 

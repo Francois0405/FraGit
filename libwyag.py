@@ -433,7 +433,7 @@ def cmd_commit(args):
             fd.write(commit + "\n")
     else: # Otherwise, we update HEAD itself.
         with open(repo_file(repo, "HEAD"), "w") as fd:
-            fd.write("\n")
+            fd.write(commit + "\n")
 
 def cmd_checkout(args):
     repo = repo_find()
@@ -708,7 +708,8 @@ def cmd_status_branch(repo):
 def cmd_status_head_index(repo, index):
     print("Changes to be committed:")
 
-    head = tree_to_dict(repo, "HEAD")
+    # Before the first commit HEAD points to a branch with no commit yet.
+    head = tree_to_dict(repo, "HEAD") if object_find(repo, "HEAD") else dict()
     for entry in index.entries:
         if entry.name in head:
             if head[entry.name] != entry.sha:
@@ -1628,17 +1629,19 @@ def index_write(repo, index):
             f.write(e.ctime[1].to_bytes(4, "big"))
             f.write(e.mtime[0].to_bytes(4, "big"))
             f.write(e.mtime[1].to_bytes(4, "big"))
-            f.write(e.dev.to_bytes(4, "big"))
-            f.write(e.ino.to_bytes(4, "big"))
+            # The index stores these fields in 32 bits (Git truncates them too).
+            # On Windows st_dev and st_ino are 64-bit values and would overflow.
+            f.write((e.dev & 0xFFFFFFFF).to_bytes(4, "big"))
+            f.write((e.ino & 0xFFFFFFFF).to_bytes(4, "big"))
 
             # Mode
             mode = (e.mode_type << 12) | e.mode_perms
             f.write(mode.to_bytes(4, "big"))
 
-            f.write(e.uid.to_bytes(4, "big"))
-            f.write(e.gid.to_bytes(4, "big"))
+            f.write((e.uid & 0xFFFFFFFF).to_bytes(4, "big"))
+            f.write((e.gid & 0xFFFFFFFF).to_bytes(4, "big"))
 
-            f.write(e.fsize.to_bytes(4, "big"))
+            f.write((e.fsize & 0xFFFFFFFF).to_bytes(4, "big"))
             # @FIXME Convert back to int.
             f.write(int(e.sha, 16).to_bytes(20, "big"))
 
